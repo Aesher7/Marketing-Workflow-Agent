@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Marketing Workflow Dashboard</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <h1>Marketing Workflow Automation</h1>
+            <p class="subtitle">Lead processing pipeline with AI-driven classification and routing</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Metrics Section -->
+        <section class="metrics-section">
+            <h2>Pipeline Metrics</h2>
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-label">Leads Processed</div>
+                    <div class="metric-value" id="metric-leads">0</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Avg Latency</div>
+                    <div class="metric-value" id="metric-latency">0ms</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Uptime</div>
+                    <div class="metric-value" id="metric-uptime">100%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Error Rate</div>
+                    <div class="metric-value" id="metric-errors">0%</div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-label">Time Saved</div>
+                    <div class="metric-value" id="metric-time-saved">0h</div>
+                </div>
+            </div>
+
+            <div class="stage-latencies">
+                <h3>Stage Latencies</h3>
+                <div id="stage-breakdown" class="stage-breakdown"></div>
+            </div>
+        </section>
+
+        <!-- Submission Form Section -->
+        <section class="form-section">
+            <h2>Submit New Lead</h2>
+            <form id="lead-form" class="lead-form">
+                <div class="form-group">
+                    <label for="name">Name</label>
+                    <input type="text" id="name" name="name" required placeholder="Full Name">
+                </div>
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="email@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="source">Source</label>
+                    <select id="source" name="source" required>
+                        <option value="">Select a source</option>
+                        <option value="LinkedIn">LinkedIn</option>
+                        <option value="Website">Website</option>
+                        <option value="Event">Event</option>
+                        <option value="Referral">Referral</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="message">Message</label>
+                    <textarea id="message" name="message" required placeholder="Lead message or inquiry..." rows="4"></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Process Lead</button>
+                <div id="form-status" class="form-status"></div>
+            </form>
+        </section>
+
+        <!-- Leads Table Section -->
+        <section class="leads-section">
+            <div class="section-header">
+                <h2>Recent Leads</h2>
+                <div class="refresh-indicator">
+                    <span id="refresh-status">Auto-refreshing every 30s</span>
+                </div>
+            </div>
+            <div class="table-wrapper">
+                <table class="leads-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Email</th>
+                            <th>Source</th>
+                            <th>Classification</th>
+                            <th>Urgency</th>
+                            <th>Bucket</th>
+                            <th>Generated Email</th>
+                            <th>Submitted</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leads-tbody">
+                        <tr class="empty-state">
+                            <td colspan="8">No leads processed yet</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const REFRESH_INTERVAL = 30000; // 30 seconds
+
+        async function fetchMetrics() {
+            try {
+                const response = await fetch('/api/metrics');
+                if (!response.ok) throw new Error('Failed to fetch metrics');
+                const metrics = await response.json();
+                updateMetricsDisplay(metrics);
+            } catch (error) {
+                console.error('Error fetching metrics:', error);
+            }
+        }
+
+        async function fetchLeads() {
+            try {
+                const response = await fetch('/api/leads');
+                if (!response.ok) throw new Error('Failed to fetch leads');
+                const leads = await response.json();
+                updateLeadsDisplay(leads);
+            } catch (error) {
+                console.error('Error fetching leads:', error);
+            }
+        }
+
+        function updateMetricsDisplay(metrics) {
+            document.getElementById('metric-leads').textContent = metrics.total_leads_processed;
+            document.getElementById('metric-latency').textContent = metrics.average_latency_ms.toFixed(2) + 'ms';
+            document.getElementById('metric-uptime').textContent = metrics.uptime_percentage.toFixed(2) + '%';
+            document.getElementById('metric-errors').textContent = metrics.error_rate.toFixed(2) + '%';
+            document.getElementById('metric-time-saved').textContent = metrics.estimated_time_saved_hours.toFixed(2) + 'h';
+
+            const stageBreakdown = document.getElementById('stage-breakdown');
+            stageBreakdown.innerHTML = '';
+            for (const [stage, latency] of Object.entries(metrics.stage_latencies)) {
+                const div = document.createElement('div');
+                div.className = 'stage-item';
+                div.innerHTML = `<span class="stage-name">${stage}</span><span class="stage-value">${latency.toFixed(2)}ms</span>`;
+                stageBreakdown.appendChild(div);
+            }
+        }
+
+        function updateLeadsDisplay(leads) {
+            const tbody = document.getElementById('leads-tbody');
+
+            if (leads.length === 0) {
+                tbody.innerHTML = '<tr class="empty-state"><td colspan="8">No leads processed yet</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = leads.map(lead => {
+                const createdAt = new Date(lead.created_at).toLocaleString();
+                const emailPreview = lead.generated_email ? lead.generated_email.substring(0, 50) + '...' : 'N/A';
+
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(lead.name)}</strong></td>
+                        <td>${escapeHtml(lead.email)}</td>
+                        <td>${escapeHtml(lead.source)}</td>
+                        <td><span class="badge badge-${lead.classification}">${formatClassification(lead.classification)}</span></td>
+                        <td><span class="urgency-score urgency-${lead.urgency_score}">${lead.urgency_score}/5</span></td>
+                        <td><span class="badge badge-${lead.routing_bucket}">${formatBucket(lead.routing_bucket)}</span></td>
+                        <td><span class="email-preview" title="${lead.generated_email}">${emailPreview}</span></td>
+                        <td><small>${createdAt}</small></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function formatClassification(classification) {
+            return classification.replace(/_/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        }
+
+        function formatBucket(bucket) {
+            return bucket.replace(/_/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+        }
+
+        function escapeHtml(unsafe) {
+            return unsafe
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        document.getElementById('lead-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = {
+                name: document.getElementById('name').value,
+                email: document.getElementById('email').value,
+                source: document.getElementById('source').value,
+                message: document.getElementById('message').value,
+            };
+
+            const statusDiv = document.getElementById('form-status');
+            statusDiv.textContent = 'Processing...';
+            statusDiv.className = 'form-status processing';
+
+            try {
+                const response = await fetch('/api/leads', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData),
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.error || 'Failed to process lead');
+                }
+
+                statusDiv.textContent = '✓ Lead processed successfully!';
+                statusDiv.className = 'form-status success';
+                document.getElementById('lead-form').reset();
+
+                setTimeout(() => {
+                    statusDiv.textContent = '';
+                    statusDiv.className = '';
+                }, 3000);
+
+                fetchLeads();
+                fetchMetrics();
+            } catch (error) {
+                statusDiv.textContent = '✗ Error: ' + error.message;
+                statusDiv.className = 'form-status error';
+            }
+        });
+
+        // Initial load and auto-refresh
+        function refresh() {
+            fetchMetrics();
+            fetchLeads();
+        }
+
+        refresh();
+        setInterval(refresh, REFRESH_INTERVAL);
+    </script>
+</body>
+</html>

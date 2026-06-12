@@ -1,0 +1,32 @@
+[
+  {
+    "name": "John Smith",
+    "email": "john@example.com",
+    "source": "LinkedIn",
+    "message": "Hi, I saw your product and would love to schedule a demo this week. We're looking to modernize our marketing stack and your solution seems perfect for our needs."
+  },
+  {
+    "name": "Sarah Johnson",
+    "email": "sarah@acme.com",
+    "source": "Website Contact Form",
+    "message": "Can you please remove me from your mailing list? I'm no longer interested in marketing automation tools."
+  },
+  {
+    "name": "Mike Chen",
+    "email": "mike@techstartup.io",
+    "source": "Event",
+    "message": "Great conversation at the conference! Really interested in learning more about your pricing models and how they compare to alternatives."
+  },
+  {
+    "name": "Lisa Rodriguez",
+    "email": "lisa@fastgrowth.co",
+    "source": "Referral",
+    "message": "A friend recommended your platform. We need to set up a demo as soon as possible. Our campaign is launching next Monday and we need to be ready."
+  },
+  {
+    "name": "David Thompson",
+    "email": "david@smallbiz.net",
+    "source": "Google Search",
+    "message": "Hi, just wanted to explore what your platform offers. Not sure if it fits our current needs but would like to know more."
+  }
+]
